@@ -18,7 +18,7 @@ Persistence is **opt-in per entity**: nothing serializes unless a query selects 
 ## Key files to read before designing
 
 - `addons/gecs/io/io.gd` — `GECSIO` class, `serialize`/`save`/`deserialize` flow, the two-pass relationship algorithm.
-- `addons/gecs/io/serialize_config.gd` — `GECSSerializeConfig` resource (`include_all_components`, `components`, `include_relationships`, `include_related_entities`, `merge_with`).
+- `addons/gecs/io/serialize_config.gd` — `GECSSerializeConfig` resource (`include_all_components`, `components`, `exclude_components`, `include_relationships`, `include_related_entities`, `merge_with`).
 - `addons/gecs/io/gecs_data.gd` — root `GecsData` resource (`version`, `entities`).
 - `addons/gecs/io/gecs_entity_data.gd` — `GecsEntityData` (entity_name, scene_path, components, relationships, auto_included, id).
 - `addons/gecs/io/gecs_relationship_data.gd` — `GecsRelationshipData.from_relationship` / `to_relationship`.
@@ -54,6 +54,8 @@ cfg.include_related_entities = false              # don't pull in relationship t
 
 var data := ECS.serialize(ECS.world.query.with_all([C_Player]), cfg)
 ```
+
+To keep everything except transient state, leave `include_all_components = true` and list the types to drop in `cfg.exclude_components = [C_Velocity, C_AIScratch]`. Exclusion is checked first, so it wins over `components`.
 
 ### 3. World-default + per-entity override
 

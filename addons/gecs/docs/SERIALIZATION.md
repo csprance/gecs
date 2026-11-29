@@ -68,6 +68,7 @@ Loads entities from file. Returns empty array if file doesn't exist.
 | -------------------------- | ------- | ------- | --------------------------------------------------------------------------------------------- |
 | `include_all_components`   | `bool`  | `true`  | Serialize all components on each entity. Set to `false` to use the `components` list instead. |
 | `components`               | `Array` | `[]`    | Component types to include when `include_all_components` is `false`.                          |
+| `exclude_components`       | `Array` | `[]`    | Component types to never serialize. Checked first, so it wins over `components`.              |
 | `include_relationships`    | `bool`  | `true`  | Serialize entity relationships. Relationships are supported and serialized by default.        |
 | `include_related_entities` | `bool`  | `true`  | Auto-include entities that are targets of relationships, even if they don't match the query.  |
 
@@ -82,6 +83,14 @@ config.include_related_entities = false        # don't pull in relationship targ
 
 var q = ECS.world.query.with_all([C_Player])
 var data = ECS.serialize(q, config)
+```
+
+**Excluding transient components:**
+
+```gdscript
+# Serialize everything except runtime-only state
+var config = GECSSerializeConfig.new()
+config.exclude_components = [C_Velocity, C_AIScratch]
 ```
 
 **World-level config:**

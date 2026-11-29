@@ -522,6 +522,115 @@ func test_serialize_config_specific_components_only():
 	assert_that(component.int_value).is_equal(200)
 
 
+func test_serialize_config_exclude_components():
+	var entity = Entity.new()
+	entity.name = "ExcludeConfigTestEntity"
+	entity.add_component(C_SerializationTest.new(210, 11.5, "exclude", true))
+	entity.add_component(C_Persistent.new("ExcludePlayer", 21, 91.0, Vector2(31, 41), ["item3"]))
+
+	world.add_entity(entity)
+
+	# Include everything except C_Persistent
+	var config = GECSSerializeConfig.new()
+	assert_that(config.exclude_components).is_empty()
+	config.exclude_components = [C_Persistent]
+
+	var query = world.query.with_all([C_SerializationTest])
+	var serialized_data = ECS.serialize(query, config)
+
+	assert_that(serialized_data.entities).has_size(1)
+	var entity_data = serialized_data.entities[0]
+	assert_that(entity_data.components).has_size(1)
+	assert_that(entity_data.components[0] is C_SerializationTest).is_true()
+	assert_that(entity_data.components[0].int_value).is_equal(210)
+
+
+func test_serialize_config_exclude_wins_over_include():
+	var entity = Entity.new()
+	entity.name = "ExcludeWinsTestEntity"
+	entity.add_component(C_SerializationTest.new(220, 12.5, "exclude_wins", false))
+	entity.add_component(C_Persistent.new("WinsPlayer", 22, 92.0, Vector2(32, 42), ["item4"]))
+
+	world.add_entity(entity)
+
+	# C_Persistent is in both lists: exclusion must take priority
+	var config = GECSSerializeConfig.new()
+	config.include_all_components = false
+	config.components = [C_SerializationTest, C_Persistent]
+	config.exclude_components = [C_Persistent]
+
+	var query = world.query.with_all([C_SerializationTest])
+	var serialized_data = ECS.serialize(query, config)
+
+	assert_that(serialized_data.entities).has_size(1)
+	var entity_data = serialized_data.entities[0]
+	assert_that(entity_data.components).has_size(1)
+	assert_that(entity_data.components[0] is C_SerializationTest).is_true()
+
+
+func test_entity_level_exclude_components_override():
+	var entity = Entity.new()
+	entity.name = "EntityExcludeOverride"
+	entity.add_component(C_SerializationTest.new(230, 13.5, "entity_exclude", true))
+	entity.add_component(C_Persistent.new("EntityExclude", 23, 93.0, Vector2(33, 43), ["item5"]))
+
+	# Entity-specific config excludes C_SerializationTest
+	entity.serialize_config = GECSSerializeConfig.new()
+	entity.serialize_config.exclude_components = [C_SerializationTest]
+
+	world.add_entity(entity)
+
+	# Serialize without explicit config (should use entity override)
+	var query = world.query.with_all([C_SerializationTest])
+	var serialized_data = ECS.serialize(query)
+
+	assert_that(serialized_data.entities).has_size(1)
+	var entity_data = serialized_data.entities[0]
+	assert_that(entity_data.components).has_size(1)
+	assert_that(entity_data.components[0] is C_Persistent).is_true()
+
+
+func test_serialize_config_merge_with_copies_exclude_components():
+	var base = GECSSerializeConfig.new()
+	var other = GECSSerializeConfig.new()
+	other.exclude_components = [C_Persistent]
+
+	var merged = base.merge_with(other)
+
+	assert_that(merged.exclude_components).is_equal([C_Persistent])
+	# Must be a copy, not a shared reference
+	other.exclude_components.append(C_SerializationTest)
+	assert_that(merged.exclude_components).has_size(1)
+
+
+func test_exclude_components_round_trip():
+	var entity = Entity.new()
+	entity.name = "ExcludeRoundTrip"
+	entity.add_component(C_SerializationTest.new(240, 14.5, "round_trip", true))
+	entity.add_component(C_Persistent.new("RoundTrip", 24, 94.0, Vector2(34, 44), ["item6"]))
+
+	world.add_entity(entity)
+
+	var config = GECSSerializeConfig.new()
+	config.exclude_components = [C_Persistent]
+
+	var query = world.query.with_all([C_SerializationTest])
+	var serialized_data = ECS.serialize(query, config)
+
+	var file_path = "res://reports/test_exclude_components_round_trip.tres"
+	ECS.save(serialized_data, file_path)
+	var deserialized_entities = ECS.deserialize(file_path)
+
+	assert_that(deserialized_entities).has_size(1)
+	var des_entity = deserialized_entities[0]
+	assert_that(des_entity.has_component(C_SerializationTest)).is_true()
+	assert_that(des_entity.has_component(C_Persistent)).is_false()
+	assert_that(des_entity.get_component(C_SerializationTest).int_value).is_equal(240)
+
+	for e in deserialized_entities:
+		auto_free(e)
+
+
 func test_serialize_config_exclude_relationships():
 	# Create entities with relationships
 	var parent = Entity.new()
